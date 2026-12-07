@@ -9,7 +9,7 @@
     up the new version at their next boot.
 
 .EXAMPLE
-    .\New-AgentShare.ps1 -Path D:\Shares\ITComplianceAgent -ServerUrl https://compliance.hyd.corp.int.untd.com `
+    .\New-AgentShare.ps1 -Path D:\Shares\ITComplianceAgent -ServerUrl https://compliance.corp.example.com `
         -RegistrationSecret '<AGENT_SECRET from backend\.env>'
 #>
 [CmdletBinding()]
