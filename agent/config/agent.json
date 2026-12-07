@@ -1,0 +1,14 @@
+{
+  "ServerUrl": "https://compliance.example.com",
+  "RegistrationSecret": "",
+  "CheckinIntervalSeconds": 300,
+  "EnforcementEnabled": false,
+  "AllowCustomScripts": false,
+  "Proxy": "system",
+  "UpdateScanHours": 6,
+  "SoftwareInventoryHours": 24,
+  "RequestTimeoutSeconds": 60,
+  "DataDir": "",
+  "LogLevel": "INFO",
+  "AssetTag": ""
+}

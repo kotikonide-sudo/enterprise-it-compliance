@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==7.4.3
+# --reload for local development; not installed on servers (its native module needs Windows 10+)
+watchfiles==1.3.0

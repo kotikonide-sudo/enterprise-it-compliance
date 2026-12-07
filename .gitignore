@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+backend/.env
+backend/*.db
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Agent config with real registration secret
+agent/config/agent.local.json
+docker/.env
+docker/certs/
+backend/*.db.*
+backend/wheels/
+it-compliance-server-*.zip
+backend/logs/
+backend/*.db-wal
+backend/*.db-shm
+backend/*.db-journal
+*.tsbuildinfo

@@ -1,0 +1,13 @@
+**/.venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+frontend/dist
+backend/.env
+backend/*.db
+backend/*.db.*
+backend/tests
+agent
+docker/.env
+docker/certs
+**/.pytest_cache
