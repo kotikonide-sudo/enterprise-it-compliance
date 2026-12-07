@@ -157,7 +157,7 @@ function Convert-Pfx([string]$Path, [string]$Password) {
     finally { Remove-Item Env:\PFX_PASSWORD -ErrorAction SilentlyContinue }
 }
 # Generated in Python rather than with New-SelfSignedCertificate, which is missing or lacks the options needed on Server 2012
-$selfSigned = @'
+$certScript = @'
 import datetime, sys
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
@@ -186,7 +186,7 @@ with open(cer_path, 'wb') as f:
 
 if ($SelfSigned) {
     $publicCer = Join-Path $DataDir 'server-public.cer'
-    Invoke-Native $venvPython @('-c', $selfSigned, $ServerName, $crtOut, $keyOut, $publicCer)
+    Invoke-Native $venvPython @('-c', $certScript, $ServerName, $crtOut, $keyOut, $publicCer)
     Write-Warning "Self-signed certificate created. Endpoints must trust it: import $publicCer into Trusted Root Certification Authorities (e.g. via Group Policy)."
 } elseif ($PSCmdlet.ParameterSetName -eq 'Pem') {
     Copy-Item -Path $CertFile -Destination $crtOut -Force
