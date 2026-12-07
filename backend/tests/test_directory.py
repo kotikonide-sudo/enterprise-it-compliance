@@ -174,7 +174,7 @@ def test_windows_sign_in_needs_no_stored_credentials(client, admin, monkeypatch)
     guid = uuid.uuid4()
     calls = []
 
-    def fake_run(cfg, mode):
+    def fake_run(cfg, mode, base):
         calls.append((mode, cfg.get("host"), directory_service._search_filter(cfg)))
         if mode == "check":
             return [{"server": "dc01.corp.test", "identity": "CORP\\svc", "dn": BASE}]
@@ -229,3 +229,26 @@ def test_export_follows_the_list_filters(client, admin, ad):
         for params in ({}, {"coverage": "missing_agent"}):  # the filtered title has a ':' (invalid in sheet names)
             r = client.get("/api/directory/computers/export", headers=admin, params={**params, "format": fmt})
             assert r.status_code == 200, (fmt, params)
+
+
+def test_several_base_dns_are_each_searched_and_overlaps_kept_once(monkeypatch):
+    shared, only_b = uuid.uuid4(), uuid.uuid4()
+    searched = []
+
+    def fake_run(cfg, mode, base):
+        searched.append((mode, base))
+        if mode == "check":
+            return [{"server": "dc01.corp.test", "identity": "CORP\\svc", "dn": base}]
+        if base.startswith("OU=A"):
+            return [windows_output("PC-SHARED", shared)]
+        return [windows_output("PC-SHARED", shared), windows_output("PC-B", only_b)]
+    monkeypatch.setattr(directory_service, "_run_windows", fake_run)
+
+    cfg = {"windows_auth": True, "base_dn": f" OU=A,{BASE} ;\nOU=USB SU,{BASE};; "}
+    assert directory_service._base_dns(cfg) == [f"OU=A,{BASE}", f"OU=USB SU,{BASE}"]
+    names = sorted(e["raw_attributes"]["cn"][0].decode() for e in directory_service._fetch(cfg))
+    assert names == ["PC-B", "PC-SHARED"]
+    assert [b for m, b in searched] == [f"OU=A,{BASE}", f"OU=USB SU,{BASE}"]
+    assert f"OU=USB SU,{BASE}" in directory_service.check(cfg)
+    with pytest.raises(ValueError):
+        directory_service._base_dns({"base_dn": " ; "})

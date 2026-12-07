@@ -59,7 +59,8 @@ USB block, stay in place. Decommission the endpoint in the console to revoke its
 At each boot `Deploy-Agent.ps1` does one of the following:
 - **Already installed, same version as the share:** does nothing, and starts the task if it isn't running.
 - **Missing or older:** installs from a local copy of the share.
-- **Domain controller:** skipped, unless you add `-AllowDomainController`.
+- **Server:** skipped, unless you add `-AllowServer` to the script parameters (domain controllers also need
+  `-AllowDomainController`).
 - **Older than Windows 10 / Server 2016:** skipped and logged.
 
 It never passes `-EnableEnforcement` or `-AllowCustomScripts`. To upgrade the agent, rerun `New-AgentShare.ps1`;

@@ -6,6 +6,7 @@ import base64
 import json
 import logging
 import os
+import re
 import ssl
 import subprocess
 import uuid
@@ -73,8 +74,16 @@ def _search_filter(cfg: dict) -> str:
     return f"(&(objectCategory=computer){extra})" if extra else "(objectCategory=computer)"
 
 
-def _entries(conn: Connection, cfg: dict) -> Iterator[dict]:
-    results = conn.extend.standard.paged_search(cfg["base_dn"], _search_filter(cfg), SUBTREE, attributes=ATTRIBUTES,
+def _base_dns(cfg: dict) -> List[str]:
+    """base_dn may list several OUs, separated by ';' or new lines."""
+    bases = [b.strip() for b in re.split(r"[;\r\n]+", cfg.get("base_dn") or "") if b.strip()]
+    if not bases:
+        raise ValueError("No base DN configured")
+    return bases
+
+
+def _entries(conn: Connection, cfg: dict, base: str) -> Iterator[dict]:
+    results = conn.extend.standard.paged_search(base, _search_filter(cfg), SUBTREE, attributes=ATTRIBUTES,
                                                 paged_size=PAGE_SIZE, generator=True)
     for e in results:
         if e.get("type") == "searchResEntry":
@@ -85,41 +94,50 @@ def _entries(conn: Connection, cfg: dict) -> Iterator[dict]:
 
 
 def check(cfg: dict) -> str:
-    """Bind and read the base DN; used by the integration's Test button."""
+    """Bind and read every base DN; used by the integration's Test button."""
+    bases = _base_dns(cfg)
     if cfg.get("windows_auth"):
-        info = _run_windows(cfg, "check")[0]
-        return (f"Signed in to {info.get('server')} as {info.get('identity')} (Windows sign-in, encrypted) "
-                f"and read {info.get('dn')}")
+        infos = [_run_windows(cfg, "check", base)[0] for base in bases]
+        return (f"Signed in to {infos[0].get('server')} as {infos[0].get('identity')} (Windows sign-in, encrypted) "
+                f"and read {'; '.join(str(i.get('dn')) for i in infos)}")
     conn = _connect(cfg)
     try:
-        if not conn.search(cfg["base_dn"], "(objectClass=*)", search_scope="BASE", attributes=["distinguishedName"]):
-            r = conn.result or {}
-            raise RuntimeError(f"Cannot read {cfg['base_dn']}: {r.get('description')} {r.get('message') or ''}".strip())
-        return f"Signed in to {cfg['host']} as {cfg['bind_user']} and read {cfg['base_dn']}"
+        for base in bases:
+            if not conn.search(base, "(objectClass=*)", search_scope="BASE", attributes=["distinguishedName"]):
+                r = conn.result or {}
+                raise RuntimeError(f"Cannot read {base}: {r.get('description')} {r.get('message') or ''}".strip())
+        return f"Signed in to {cfg['host']} as {cfg['bind_user']} and read {'; '.join(bases)}"
     finally:
         conn.unbind()
 
 
 def _fetch(cfg: dict) -> List[dict]:
-    """All matching computer entries, as {'dn', 'raw_attributes'}. Raises unless the whole search succeeds."""
+    """All matching computer entries, as {'dn', 'raw_attributes'}. Raises unless the whole search succeeds.
+    With several base DNs, an entry found under more than one (nested OUs) is returned once."""
+    bases = _base_dns(cfg)
     if cfg.get("windows_auth"):
-        return [_windows_entry(o) for o in _run_windows(cfg, "search")]
-    conn = _connect(cfg)
-    try:
-        return list(_entries(conn, cfg))
-    finally:
-        conn.unbind()
+        entries = [_windows_entry(o) for base in bases for o in _run_windows(cfg, "search", base)]
+    else:
+        conn = _connect(cfg)
+        try:
+            entries = [e for base in bases for e in _entries(conn, cfg, base)]
+        finally:
+            conn.unbind()
+    unique = {}
+    for e in entries:
+        unique.setdefault((e.get("dn") or "").lower(), e)
+    return list(unique.values())
 
 
 # ---------------------------------------------------------------- Windows sign-in (no LDAPS needed)
 
-def _run_windows(cfg: dict, mode: str) -> List[dict]:
+def _run_windows(cfg: dict, mode: str, base: str) -> List[dict]:
     """Search through Windows' LDAP client as the identity running the server: Kerberos with signing and sealing,
     so it's encrypted even when the domain controllers have no LDAPS certificate, and no password is stored."""
     if os.name != "nt":
         raise RuntimeError("Windows sign-in needs the server to run on a domain-joined Windows host")
     host = (cfg.get("host") or "").strip()
-    env = {**os.environ, "ITC_LDAP_PATH": f"{host}/{cfg['base_dn']}" if host else cfg["base_dn"],
+    env = {**os.environ, "ITC_LDAP_PATH": f"{host}/{base}" if host else base,
            "ITC_LDAP_FILTER": _search_filter(cfg), "ITC_LDAP_MODE": mode}
     script = WINDOWS_SEARCH_SCRIPT.read_text(encoding="utf-8")
     # -EncodedCommand isn't subject to the execution policy, unlike -File

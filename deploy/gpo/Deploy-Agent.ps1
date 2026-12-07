@@ -7,8 +7,8 @@
     to leave assigned. Reads ServerUrl and RegistrationSecret from deploy.json on the share (see New-AgentShare.ps1).
 
     The agent is always installed report-only: this script never passes -EnableEnforcement or -AllowCustomScripts.
-    Domain controllers are skipped unless -AllowDomainController is given, and so are Windows versions the agent
-    doesn't support (before Windows 10 / Server 2016).
+    Servers are skipped unless -AllowServer is given (domain controllers also need -AllowDomainController), and so
+    are Windows versions the agent doesn't support (before Windows 10 / Server 2016).
 
     Log: %ProgramData%\ITComplianceAgent\deploy.log
 
@@ -20,6 +20,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SharePath,
+    [switch]$AllowServer,
     [switch]$AllowDomainController
 )
 
@@ -49,6 +50,11 @@ try {
     $role = (Get-WmiObject Win32_ComputerSystem).DomainRole
     if ($role -ge 4 -and -not $AllowDomainController) {
         Write-DeployLog 'Domain controller: skipped (pass -AllowDomainController to include it)'
+        exit 0
+    }
+    # 2 = member server, 3 = standalone server
+    if ($role -in 2, 3 -and -not $AllowServer) {
+        Write-DeployLog 'Server: skipped (pass -AllowServer to include servers)'
         exit 0
     }
 

@@ -39,12 +39,12 @@ const WINDOWS_AUTH_FIELDS = ["windows_auth", "host", "base_dn", "computer_filter
 const HINTS: Record<string, string> = {
   host: "Domain controller or domain name, e.g. corp.example.com",
   windows_auth: "Sign in as the account running this server (Kerberos, encrypted). No password stored; works without LDAPS",
-  base_dn: "Where to look for computers, e.g. DC=corp,DC=example,DC=com or an OU",
+  base_dn: "Where to look for computers: the domain or an OU, e.g. OU=Laptops,DC=corp,DC=example,DC=com. Separate several OUs with ;",
   bind_user: "Read-only service account, e.g. svc-compliance@corp.example.com",
   use_ssl: "LDAPS on port 636 (recommended)",
   start_tls: "Encrypt port 389 with StartTLS instead",
   verify_ssl: "Check the domain controller's certificate",
-  computer_filter: "Optional extra LDAP filter, e.g. (operatingSystem=Windows*)",
+  computer_filter: "Optional extra LDAP filter, e.g. (operatingSystem=Windows 1*) for Windows 10 and 11 only",
   sync_interval_hours: "Default 6",
   allow_plaintext: "Lab only: sends the password unencrypted",
 };
