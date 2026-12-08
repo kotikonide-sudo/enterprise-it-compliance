@@ -72,7 +72,7 @@ function IntegrationForm({ integration, types, onClose }: { integration: Integra
   return (
     <Dialog open onClose={onClose} size="lg" title={isNew ? "Add integration" : `Configure ${name}`} description={DESCRIPTIONS[type]}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={save.isPending} disabled={!name}
-        onClick={() => save.mutate(isNew ? { name, integration_type: type, config, is_enabled: enabled } : { name, config, is_enabled: enabled })}>Save</Button></>}>
+        onClick={() => { const sent = windowsAuth ? Object.fromEntries(Object.entries(config).filter(([k]) => WINDOWS_AUTH_FIELDS.includes(k))) : config; save.mutate(isNew ? { name, integration_type: type, config: sent, is_enabled: enabled } : { name, config: sent, is_enabled: enabled }); }}>Save</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name *"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Type"><Select value={type} disabled={!isNew} onChange={(e) => { setType(e.target.value); setConfig(DEFAULTS[e.target.value] ?? {}); }} options={INTEGRATION_TYPES.map((t) => ({ value: t, label: titleCase(t) }))} /></Field>
