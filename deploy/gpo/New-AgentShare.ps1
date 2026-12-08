@@ -69,12 +69,14 @@ Get-ChildItem -Path $Path -Recurse -File | Unblock-File
 ConvertTo-Json -InputObject ([ordered]@{ ServerUrl = $ServerUrl.TrimEnd('/'); RegistrationSecret = $RegistrationSecret; Proxy = $Proxy }) |
     Set-Content -Path (Join-Path $Path 'deploy.json') -Encoding UTF8
 
-$existing = Get-SmbShare -Name $ShareName -ErrorAction SilentlyContinue
-if ($existing -and $existing.Path -ne $Path) { throw "Share $ShareName already exists for $($existing.Path)" }
-if (-not $existing) {
+# Shares are read from the registry and made with net share: the SMB cmdlets need WMI, which is broken on some servers
+$shareInfo = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Shares' -ErrorAction SilentlyContinue).$ShareName
+$existingPath = ($shareInfo | Where-Object { $_ -like 'Path=*' }) -replace '^Path=', ''
+if ($existingPath -and $existingPath.TrimEnd('\') -ne $Path.TrimEnd('\')) { throw "Share $ShareName already exists for $existingPath" }
+if (-not $existingPath) {
     $admins = (New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')).Translate([Security.Principal.NTAccount]).Value
-    New-SmbShare -Name $ShareName -Path $Path -ReadAccess $ReaderGroup -FullAccess $admins `
-        -Description 'IT Compliance agent install (read by Deploy-Agent.ps1)' | Out-Null
+    & net.exe share "$ShareName=$Path" "/GRANT:$ReaderGroup,READ" "/GRANT:$admins,FULL" '/REMARK:IT Compliance agent install' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "net share failed (exit $LASTEXITCODE): share $ShareName was not created" }
 }
 
 $unc = "\\$([System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName)\$ShareName"
