@@ -34,7 +34,11 @@ if ($ServerUrl -notmatch '^https://') {
     throw 'ServerUrl must be https:// (agents on other machines would otherwise send their tokens unencrypted)'
 }
 $Path = [IO.Path]::GetFullPath($Path)
-$readerSid = (New-Object Security.Principal.NTAccount($ReaderGroup)).Translate([Security.Principal.SecurityIdentifier])
+try {
+    $readerSid = (New-Object Security.Principal.NTAccount($ReaderGroup)).Translate([Security.Principal.SecurityIdentifier])
+} catch {
+    throw "Group '$ReaderGroup' not found. Signed in with a local account? Pass the domain group, e.g. -ReaderGroup 'CORP\Domain Computers'"
+}
 
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $agentSource = Join-Path $repo 'agent'
