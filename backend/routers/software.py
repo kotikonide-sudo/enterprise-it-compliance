@@ -7,6 +7,7 @@ from models.user import User
 from schemas.common import MessageResponse, PaginatedResponse
 from schemas.software import SoftwareListCreate, SoftwareListOut, SoftwareOut, SoftwareOverview
 from services import software_service
+from utils import export
 from utils.helpers import paginate
 
 router = APIRouter(prefix="/api/software", tags=["software"])
@@ -39,6 +40,20 @@ def inventory(p: Pagination = Depends(), endpoint_id: Optional[int] = None, sear
               db: Session = Depends(get_db), _: User = Depends(read)):
     q = software_service.list_inventory(db, endpoint_id, search, publisher, include_system)
     return paginate(q, p.page, p.page_size, software_service.software_out)
+
+
+@router.get("/inventory/export")
+def export_inventory(format: str = Query("csv", pattern=export.FORMAT), endpoint_id: Optional[int] = None,
+                     search: Optional[str] = None, publisher: Optional[str] = None, include_system: bool = False,
+                     db: Session = Depends(get_db), _: User = Depends(read)):
+    """Installed software, one row per computer and title."""
+    q = software_service.list_inventory(db, endpoint_id, search, publisher, include_system)
+    return export.export_query(
+        format, q, software_service.software_out,
+        ["computer_name", "name", "version", "publisher", "install_date", "install_location", "size_bytes",
+         "detected_at"],
+        ["Computer", "Name", "Version", "Publisher", "Installed", "Location", "Size (bytes)", "Detected"],
+        "Installed software", "software")
 
 
 @router.get("/lists", response_model=List[SoftwareListOut])

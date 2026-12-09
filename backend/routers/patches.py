@@ -8,6 +8,7 @@ from schemas.common import MessageResponse, PaginatedResponse
 from schemas.patch import (EndpointPatchOut, PatchCreate, PatchDeployRequest, PatchOut, PatchOverview,
                            VulnerableEndpoint)
 from services import patch_service
+from utils import export
 from utils.helpers import paginate
 
 router = APIRouter(prefix="/api/patches", tags=["patches"])
@@ -31,6 +32,20 @@ def list_patches(p: Pagination = Depends(), severity: Optional[str] = None, sear
                  db: Session = Depends(get_db), _: User = Depends(read)):
     q = patch_service.list_patches(db, severity, search, only_missing, include_superseded)
     return paginate(q, p.page, p.page_size, patch_service.patch_row_out)
+
+
+@router.get("/export")
+def export_patches(format: str = Query("csv", pattern=export.FORMAT), severity: Optional[str] = None,
+                   search: Optional[str] = None, only_missing: bool = False, include_superseded: bool = False,
+                   db: Session = Depends(get_db), _: User = Depends(read)):
+    q = patch_service.list_patches(db, severity, search, only_missing, include_superseded)
+    return export.export_query(
+        format, q, patch_service.patch_row_out,
+        ["patch_id", "kb_article", "title", "severity", "release_date", "missing_count", "failed_count",
+         "installed_count", "cve_ids", "is_superseded"],
+        ["Patch", "KB", "Title", "Severity", "Released", "Missing on", "Failed on", "Installed on", "CVEs",
+         "Superseded"],
+        "Security patches", "patches")
 
 
 @router.post("", response_model=PatchOut, status_code=201)

@@ -9,6 +9,7 @@ import { StatCard, StatGrid } from "@/components/common/StatCard";
 import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { FilterBar, FilterSelect, SearchInput, toOptions } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { BulkActionBar } from "@/components/common/BulkActionBar";
 import { AlertDetail } from "@/components/alerts/AlertDetail";
 import { IncidentForm } from "@/components/alerts/IncidentForm";
@@ -55,7 +56,7 @@ export default function AlertsPage() {
       <Tabs tabs={[{ value: "alerts", label: "Alerts" }, { value: "escalation", label: "Escalation rules" }]} value={tab} onChange={(v) => list.set("tab", v === "alerts" ? "" : v)} />
       {tab === "escalation" ? <EscalationRules canWrite={canWrite} /> : (
         <Card>
-          <FilterBar>
+          <FilterBar actions={<ExportButton path="/alerts/export" params={{ ...params, active_only: statusFilter ? undefined : true }} />}>
             <SearchInput value={list.search} onChange={list.setSearch} />
             <FilterSelect value={statusFilter} onChange={(v) => list.setFilter("status", v)} options={toOptions(ALERT_STATUSES)} placeholder="Active (open/ack/investigating)" />
             <FilterSelect value={list.filters.severity} onChange={(v) => list.setFilter("severity", v)} options={toOptions(SEVERITIES)} placeholder="All severities" />

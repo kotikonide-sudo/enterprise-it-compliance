@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from database import get_db
 from dependencies import Pagination, require_permission
@@ -8,6 +8,7 @@ from schemas.alert import (AlertCreate, AlertDetailOut, AlertNoteCreate, AlertNo
                            AlertResolve, AlertUpdate, BulkAlertAction, EscalationRule)
 from schemas.common import MessageResponse, PaginatedResponse
 from services import alert_service, audit_service, settings_service
+from utils import export
 from utils.helpers import paginate
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
@@ -28,6 +29,23 @@ def list_alerts(p: Pagination = Depends(), status: Optional[str] = None, severit
     q = alert_service.list_alerts(db, status, severity, alert_type, endpoint_id, assigned_to, search,
                                   include_muted, active_only)
     return paginate(q, p.page, p.page_size, alert_service.alert_out)
+
+
+@router.get("/export")
+def export_alerts(format: str = Query("csv", pattern=export.FORMAT), status: Optional[str] = None,
+                  severity: Optional[str] = None, alert_type: Optional[str] = None,
+                  endpoint_id: Optional[int] = None, assigned_to: Optional[int] = None,
+                  search: Optional[str] = None, include_muted: bool = True, active_only: bool = False,
+                  db: Session = Depends(get_db), _: User = Depends(read)):
+    q = alert_service.list_alerts(db, status, severity, alert_type, endpoint_id, assigned_to, search,
+                                  include_muted, active_only)
+    return export.export_query(
+        format, q, alert_service.alert_out,
+        ["created_at", "severity", "status", "alert_type", "computer_name", "title", "description",
+         "assignee_name", "acknowledged_at", "resolved_at", "resolution_notes", "is_muted"],
+        ["Created", "Severity", "Status", "Type", "Computer", "Title", "Description", "Assigned to",
+         "Acknowledged", "Resolved", "Resolution notes", "Muted"],
+        "Alerts", "alerts")
 
 
 @router.post("", response_model=AlertOut, status_code=201)

@@ -8,6 +8,7 @@ import { StatCard, StatGrid } from "@/components/common/StatCard";
 import { RemoteTable } from "@/components/common/RemoteTable";
 import { BoolBadge } from "@/components/common/StatusBadge";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { BulkActionBar } from "@/components/common/BulkActionBar";
 import { useGet, useSend } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -58,7 +59,7 @@ export default function FirewallPage() {
           </CardContent>
         </Card>
         <Card className="xl:col-span-3">
-          <FilterBar>
+          <FilterBar actions={<ExportButton path="/firewall/export" params={{ state: state || undefined, search: q || undefined }} />}>
             <SearchInput value={search} onChange={setSearch} placeholder="Computer…" />
             <FilterSelect value={state} onChange={setState} placeholder="All states"
               options={[{ value: "enabled", label: "All profiles on" }, { value: "partial", label: "Partially on" }, { value: "disabled", label: "Disabled" }]} />

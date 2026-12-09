@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from database import get_db
@@ -9,6 +9,7 @@ from schemas.common import MessageResponse, PaginatedResponse
 from schemas.update import (MaintenanceWindowCreate, MaintenanceWindowOut, UpdateAggregate, UpdateDeployRequest,
                             UpdateOut, UpdateOverview)
 from services import update_service
+from utils import export
 
 router = APIRouter(prefix="/api/updates", tags=["updates"])
 read = require_permission("updates", "read")
@@ -31,6 +32,22 @@ def list_updates(p: Pagination = Depends(), endpoint_id: Optional[int] = None, s
     from utils.helpers import paginate
     q = update_service.list_updates(db, endpoint_id, status, classification, severity, search)
     return paginate(q, p.page, p.page_size, update_service.update_out)
+
+
+@router.get("/export")
+def export_updates(format: str = Query("csv", pattern=export.FORMAT), endpoint_id: Optional[int] = None,
+                   status: Optional[str] = None, classification: Optional[str] = None,
+                   severity: Optional[str] = None, search: Optional[str] = None,
+                   db: Session = Depends(get_db), _: User = Depends(read)):
+    """One row per computer and update, e.g. status=missing for every update each machine still lacks."""
+    q = update_service.list_updates(db, endpoint_id, status, classification, severity, search)
+    return export.export_query(
+        format, q, update_service.update_out,
+        ["computer_name", "kb_article", "title", "classification", "severity", "status", "install_date",
+         "failure_reason", "detected_at"],
+        ["Computer", "KB", "Title", "Classification", "Severity", "Status", "Installed", "Failure reason",
+         "Detected"],
+        "Windows updates", "windows_updates")
 
 
 @router.get("/catalog", response_model=List[UpdateAggregate])

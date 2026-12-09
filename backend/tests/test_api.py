@@ -244,3 +244,41 @@ def test_integration_secrets_are_masked(client, admin):
                    "smtp_password": "hunter2"}})
     assert r.status_code == 201
     assert r.json()["config"]["smtp_password"] == "********"
+
+
+EXPORTS = {
+    # path: (first header, whether rows name the computer)
+    "/api/antivirus/export": ("Computer", True),
+    "/api/firewall/export": ("Computer", True),
+    "/api/security/export": ("Computer", True),
+    "/api/updates/export": ("Computer", True),
+    "/api/software/inventory/export": ("Computer", True),
+    "/api/alerts/export": ("Created", False),
+    "/api/patches/export": ("Patch", False),
+}
+
+
+def test_security_page_exports_in_every_format(client, admin, agent):
+    client.post("/api/agent/checkin", headers=agent["headers"], json=checkin_payload())
+    for path, (first, per_computer) in EXPORTS.items():
+        r = client.get(path, headers=admin)
+        assert r.status_code == 200, (path, r.text)
+        lines = r.content.decode("utf-8-sig").splitlines()
+        assert lines[0].split(",")[0] == first, path
+        if per_computer:
+            assert any(line.startswith("WS-TEST-001,") for line in lines[1:]), (path, lines[:3])
+        for fmt in ("excel", "pdf"):
+            r = client.get(path, headers=admin, params={"format": fmt})
+            assert r.status_code == 200 and len(r.content) > 100, (path, fmt)
+        assert client.get(path, headers=admin, params={"format": "xml"}).status_code == 422
+
+
+def test_exports_follow_the_list_filters(client, admin, agent):
+    client.post("/api/agent/checkin", headers=agent["headers"], json=checkin_payload())
+    r = client.get("/api/firewall/export", headers=admin, params={"search": "no-such-computer"})
+    assert r.content.decode("utf-8-sig").splitlines()[1:] == []
+
+
+def test_list_cells_are_joined():
+    from utils.export import _cell
+    assert _cell(["Domain Admins", "localadmin"]) == "Domain Admins, localadmin"

@@ -13,6 +13,7 @@ import { StatCard, StatGrid } from "@/components/common/StatCard";
 import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { FilterBar, SearchInput } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useGet, useSend } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -54,7 +55,7 @@ export default function SoftwarePage() {
       <Card>
         {tab === "catalog" ? (
           <>
-            <FilterBar><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Software name…" /></FilterBar>
+            <FilterBar actions={<ExportButton path="/software/inventory/export" params={{ search: search || undefined }} />}><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Software name…" /></FilterBar>
             <DataTable
               rows={catalog?.items.map((c, i) => ({ ...c, id: i }))}
               loading={cLoading}

@@ -12,6 +12,7 @@ import { DataTable } from "@/components/common/DataTable";
 import { RemoteTable } from "@/components/common/RemoteTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { FilterBar, FilterSelect, SearchInput, toOptions } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { BulkActionBar } from "@/components/common/BulkActionBar";
 import { TargetPicker } from "@/components/common/TargetPicker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -57,7 +58,7 @@ export default function PatchesPage() {
       <Card>
         {tab === "patches" ? (
           <>
-            <FilterBar>
+            <FilterBar actions={<ExportButton path="/patches/export" params={{ search: q || undefined, severity: severity || undefined, only_missing: onlyMissing || undefined }} />}>
               <SearchInput value={search} onChange={setSearch} placeholder="KB, title…" />
               <FilterSelect value={severity} onChange={setSeverity} options={toOptions(SEVERITIES)} placeholder="All severities" />
               <Checkbox label="Only patches missing somewhere" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />

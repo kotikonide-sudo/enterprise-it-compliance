@@ -14,6 +14,7 @@ import { DataTable } from "@/components/common/DataTable";
 import { RemoteTable } from "@/components/common/RemoteTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { TargetPicker } from "@/components/common/TargetPicker";
 import { MaintenanceWindows } from "@/components/updates/MaintenanceWindows";
 import { useGet, useSend } from "@/hooks/useApi";
@@ -75,7 +76,7 @@ export default function UpdatesPage() {
       <Tabs tabs={[{ value: "catalog", label: "By update" }, { value: "endpoints", label: "By endpoint" }, { value: "windows", label: "Maintenance windows" }]} value={tab} onChange={setTab} />
       {tab === "windows" ? <MaintenanceWindows canWrite={canWrite} /> : (
         <Card>
-          <FilterBar>
+          <FilterBar actions={<ExportButton path="/updates/export" params={{ search: q || undefined, classification: classification || undefined, status: status || undefined }} />}>
             <SearchInput value={search} onChange={setSearch} placeholder="Title or KB…" />
             <FilterSelect value={classification} onChange={setClassification} placeholder="All classifications"
               options={["security", "critical", "feature", "driver", "definition", "other"].map((c) => ({ value: c, label: titleCase(c) }))} />

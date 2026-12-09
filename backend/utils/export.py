@@ -27,6 +27,8 @@ def _cell(value) -> str:
         return value.strftime("%Y-%m-%d %H:%M")
     if isinstance(value, bool):
         return "Yes" if value else "No"
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_cell(v) for v in value)
     return str(value)
 
 
@@ -101,6 +103,18 @@ def render(fmt: str, columns: List[str], rows: List[dict], headers: Optional[Lis
     if fmt == "pdf":
         return to_pdf(columns, rows, headers, title=title, summary=summary)
     raise ValueError(f"Unsupported format: {fmt}")
+
+
+# Exports return every matching row, not one page; this cap keeps a runaway filter from exhausting memory
+EXPORT_LIMIT = 50000
+FORMAT = r"^(csv|excel|pdf)$"
+
+
+def export_query(fmt: str, query, transform, columns: List[str], headers: List[str], title: str,
+                 basename: str) -> StreamingResponse:
+    """Render every row of a list query (same filters as the page) as a downloadable file."""
+    rows = [transform(r) for r in query.limit(EXPORT_LIMIT).all()]
+    return file_response(render(fmt, columns, rows, headers, title=title), fmt, basename)
 
 
 def file_response(content: bytes, fmt: str, basename: str) -> StreamingResponse:

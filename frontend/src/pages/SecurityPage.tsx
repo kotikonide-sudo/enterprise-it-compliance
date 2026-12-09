@@ -9,6 +9,7 @@ import { ChartCard, tooltipStyle } from "@/components/common/ChartCard";
 import { RemoteTable } from "@/components/common/RemoteTable";
 import { BoolBadge, StatusBadge } from "@/components/common/StatusBadge";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { BulkActionBar } from "@/components/common/BulkActionBar";
 import { useGet, useSend } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -64,7 +65,7 @@ export default function SecurityPage() {
           </ResponsiveContainer>
         </ChartCard>
         <Card className="xl:col-span-3">
-          <FilterBar>
+          <FilterBar actions={<ExportButton path="/security/export" params={{ bitlocker_status: bitlocker || undefined, issue: issue || undefined, search: q || undefined }} />}>
             <SearchInput value={search} onChange={setSearch} placeholder="Computer…" />
             <FilterSelect value={bitlocker} onChange={setBitlocker} placeholder="Any BitLocker state"
               options={[{ value: "encrypted", label: "Encrypted" }, { value: "encrypting", label: "Encrypting" }, { value: "decrypted,unknown", label: "Not encrypted" }, { value: "suspended", label: "Suspended" }]} />

@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from database import get_db
@@ -8,6 +8,7 @@ from models.user import User
 from schemas.antivirus import AntivirusOut, AntivirusOverview
 from schemas.common import MessageResponse, PaginatedResponse
 from services import antivirus_service
+from utils import export
 from utils.helpers import paginate
 
 router = APIRouter(prefix="/api/antivirus", tags=["antivirus"])
@@ -34,6 +35,20 @@ def list_status(p: Pagination = Depends(), issue: Optional[str] = None, search: 
                 is_compliant: Optional[bool] = None, db: Session = Depends(get_db), _: User = Depends(read)):
     return paginate(antivirus_service.list_status(db, issue, search, is_compliant), p.page, p.page_size,
                     antivirus_service.av_out)
+
+
+@router.get("/export")
+def export_status(format: str = Query("csv", pattern=export.FORMAT), issue: Optional[str] = None,
+                  search: Optional[str] = None, is_compliant: Optional[bool] = None,
+                  db: Session = Depends(get_db), _: User = Depends(read)):
+    return export.export_query(
+        format, antivirus_service.list_status(db, issue, search, is_compliant), antivirus_service.av_out,
+        ["computer_name", "product_name", "product_version", "is_installed", "real_time_protection", "service_status",
+         "definition_version", "definition_date", "definition_age_days", "last_scan_date", "last_scan_type",
+         "threats_detected", "is_compliant", "checked_at"],
+        ["Computer", "Product", "Version", "Installed", "Real-time protection", "Service", "Definitions",
+         "Definitions date", "Definitions age (days)", "Last scan", "Scan type", "Threats", "Compliant", "Checked"],
+        "Antivirus status", "antivirus")
 
 
 @router.get("/endpoint/{endpoint_id}", response_model=AntivirusOut)

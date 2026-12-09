@@ -9,6 +9,7 @@ import { ChartCard, CHART, tooltipStyle } from "@/components/common/ChartCard";
 import { RemoteTable } from "@/components/common/RemoteTable";
 import { BoolBadge, StatusBadge } from "@/components/common/StatusBadge";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/common/SearchFilter";
+import { ExportButton } from "@/components/common/ExportButton";
 import { BulkActionBar } from "@/components/common/BulkActionBar";
 import { useGet, useSend } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -63,7 +64,7 @@ export default function AntivirusPage() {
           </ResponsiveContainer>
         </ChartCard>
         <Card className="xl:col-span-3">
-          <FilterBar>
+          <FilterBar actions={<ExportButton path="/antivirus/export" params={{ issue: issue || undefined, search: q || undefined }} />}>
             <SearchInput value={search} onChange={setSearch} placeholder="Computer or product…" />
             <FilterSelect value={issue} onChange={setIssue} options={ISSUES} placeholder="All endpoints" />
           </FilterBar>
