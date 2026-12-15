@@ -60,8 +60,10 @@ def security_report(db: Session, params: dict) -> ReportData:
     q = _endpoint_filter(db.query(Endpoint).options(joinedload(Endpoint.antivirus), joinedload(Endpoint.firewall),
                                                     joinedload(Endpoint.device_security)), params)
     rows = []
+    exempt_patterns = settings_service.bitlocker_exempt_patterns(db)
     for e in q.order_by(Endpoint.computer_name).all():
         av, fw, sec = e.antivirus, e.firewall, e.device_security
+        exempt = settings_service.is_bitlocker_exempt(e.computer_name, exempt_patterns)
         rows.append({
             "computer_name": e.computer_name,
             "av_product": av.product_name if av else "",
@@ -70,7 +72,7 @@ def security_report(db: Session, params: dict) -> ReportData:
             "threats": av.threats_detected if av else None,
             "firewall": ("All on" if fw and fw.domain_profile_enabled and fw.private_profile_enabled and fw.public_profile_enabled
                          else "Partial/Off" if fw else ""),
-            "bitlocker": sec.bitlocker_status if sec else "",
+            "bitlocker": (f"{sec.bitlocker_status} (not required)" if exempt else sec.bitlocker_status) if sec else "",
             "tpm": (sec.tpm_present and sec.tpm_enabled) if sec else None,
             "secure_boot": sec.secure_boot_enabled if sec else None,
             "local_admins": len(sec.local_admin_accounts or []) if sec else None,

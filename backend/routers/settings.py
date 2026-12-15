@@ -12,7 +12,7 @@ from models.settings import AgentVersion, SystemSetting
 from models.user import User
 from schemas.common import MessageResponse
 from schemas.settings import (AgentVersionCreate, AgentVersionOut, SettingsBulkUpdate, SystemInfo, SystemSettingOut)
-from services import audit_service, settings_service
+from services import audit_service, compliance_service, settings_service
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 read = require_permission("settings", "read")
@@ -46,6 +46,9 @@ def bulk_update(body: SettingsBulkUpdate, db: Session = Depends(get_db), user: U
         before[key] = settings_service.get_setting(db, key)
         settings_service.set_setting(db, key, value, user.id)
     audit_service.log_action(db, "settings.update", user, "system_settings", None, before, body.settings)
+    if "bitlocker_exempt_names" in body.settings:
+        db.flush()
+        compliance_service.recalculate_all(db)  # scores change at once, not at each machine's next check-in
     return {"message": f"Updated {len(body.settings)} setting(s)"}
 
 

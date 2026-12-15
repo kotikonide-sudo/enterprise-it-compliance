@@ -331,7 +331,9 @@ def ingest_checkin(db: Session, ep: Endpoint, data: AgentCheckinRequest) -> dict
         fw.is_compliant = bool(fw.domain_profile_enabled and fw.private_profile_enabled and fw.public_profile_enabled)
     if data.security:
         sec = _upsert_one(db, DeviceSecurity, ep.id, data.security.model_dump())
-        sec.is_compliant = bool(sec.bitlocker_status == "encrypted"
+        bitlocker_ok = sec.bitlocker_status == "encrypted" or settings_service.is_bitlocker_exempt(
+            ep.computer_name, settings_service.bitlocker_exempt_patterns(db))
+        sec.is_compliant = bool(bitlocker_ok
                                 and len(sec.local_admin_accounts or []) <= settings_service.get_int(db, "max_local_admins")
                                 and 0 < (sec.screen_lock_timeout or 0) <= settings_service.get_int(db, "screen_lock_max_seconds"))
 

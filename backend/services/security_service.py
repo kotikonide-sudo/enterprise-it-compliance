@@ -1,7 +1,7 @@
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from models.endpoint import Endpoint
 from models.security import DeviceSecurity
 from models.user import User
@@ -14,6 +14,9 @@ def sec_out(s: DeviceSecurity) -> dict:
     d.update(checked_at=s.checked_at, laps_password_expiry=s.laps_password_expiry,
              local_admin_accounts=s.local_admin_accounts or [],
              computer_name=s.endpoint.computer_name if s.endpoint else None)
+    db = object_session(s)
+    d["bitlocker_exempt"] = bool(db and s.endpoint and settings_service.is_bitlocker_exempt(
+        s.endpoint.computer_name, settings_service.bitlocker_exempt_patterns(db)))
     return d
 
 
@@ -26,8 +29,14 @@ def list_status(db: Session, bitlocker_status: Optional[str] = None, issue: Opti
                 search: Optional[str] = None, is_compliant: Optional[bool] = None):
     q = _base(db)
     if bitlocker_status:
-        q = q.filter(DeviceSecurity.bitlocker_status.in_(bitlocker_status.split(",")))
-    if issue == "no_tpm":
+        statuses = bitlocker_status.split(",")
+        q = q.filter(DeviceSecurity.bitlocker_status.in_(statuses))
+        if not {"encrypted", "encrypting"} & set(statuses):
+            # "Not encrypted" lists the machines that need fixing, not the ones BitLocker isn't required on
+            q = q.filter(~_exempt(db))
+    if issue == "bitlocker_exempt":
+        q = q.filter(_exempt(db))
+    elif issue == "no_tpm":
         q = q.filter(or_(DeviceSecurity.tpm_present == False, DeviceSecurity.tpm_enabled == False))
     elif issue == "no_secure_boot":
         q = q.filter(DeviceSecurity.secure_boot_enabled == False)
@@ -44,10 +53,16 @@ def list_status(db: Session, bitlocker_status: Optional[str] = None, issue: Opti
     return rows
 
 
+def _exempt(db: Session):
+    return settings_service.bitlocker_exempt_clause(Endpoint.computer_name, settings_service.bitlocker_exempt_patterns(db))
+
+
 def overview(db: Session) -> dict:
     base = _base(db)
     by_status = dict(base.with_entities(DeviceSecurity.bitlocker_status, func.count())
                      .group_by(DeviceSecurity.bitlocker_status).all())
+    exempt_unencrypted = (base.filter(_exempt(db), DeviceSecurity.bitlocker_status.in_(["decrypted", "unknown"]))
+                          .count())
     max_admins = settings_service.get_int(db, "max_local_admins")
     lock_limit = settings_service.get_int(db, "screen_lock_max_seconds")
     # JSON length isn't portable across MySQL/SQLite, so count admins in Python
@@ -57,7 +72,9 @@ def overview(db: Session) -> dict:
         "total_reporting": base.count(),
         "encrypted": by_status.get("encrypted", 0),
         "encrypting": by_status.get("encrypting", 0),
-        "not_encrypted": by_status.get("decrypted", 0) + by_status.get("unknown", 0),
+        "not_encrypted": by_status.get("decrypted", 0) + by_status.get("unknown", 0) - exempt_unencrypted,
+        "bitlocker_exempt": base.filter(_exempt(db)).count(),
+        "bitlocker_not_required": exempt_unencrypted,
         "suspended": by_status.get("suspended", 0),
         "tpm_ready": base.filter(DeviceSecurity.tpm_present == True, DeviceSecurity.tpm_enabled == True).count(),
         "secure_boot": base.filter(DeviceSecurity.secure_boot_enabled == True).count(),

@@ -282,3 +282,42 @@ def test_exports_follow_the_list_filters(client, admin, agent):
 def test_list_cells_are_joined():
     from utils.export import _cell
     assert _cell(["Domain Admins", "localadmin"]) == "Domain Admins, localadmin"
+
+
+def test_bitlocker_exempt_names_take_bitlocker_out_of_the_score(client, admin, agent):
+    unencrypted = {**checkin_payload()["security"], "bitlocker_status": "decrypted", "bitlocker_percentage": 0}
+    client.post("/api/agent/checkin", headers=agent["headers"], json=checkin_payload(security=unencrypted))
+    ep = agent["endpoint_id"]
+
+    def state():
+        summary = client.get(f"/api/endpoints/{ep}/summary", headers=admin).json()
+        row = client.get("/api/security", headers=admin, params={"search": "WS-TEST-001"}).json()["items"][0]
+        not_encrypted = client.get("/api/security", headers=admin, params={"bitlocker_status": "decrypted,unknown"}).json()
+        return (summary["category_scores"]["bitlocker"], row["bitlocker_exempt"],
+                client.get("/api/compliance/dashboard", headers=admin).json()["security"]["bitlocker_issues"],
+                not_encrypted["total"])
+
+    assert state() == (0.0, False, 1, 1)
+    try:
+        r = client.put("/api/settings", headers=admin, json={"settings": {"bitlocker_exempt_names": ["ws-*"]}})
+        assert r.status_code == 200, r.text
+        assert state() == (None, True, 0, 0)
+        assert client.get("/api/security/overview", headers=admin).json()["bitlocker_exempt"] == 1
+        client.post("/api/agent/checkin", headers=agent["headers"], json=checkin_payload(security=unencrypted))
+        alerts = client.get("/api/alerts", headers=admin, params={"alert_type": "bitlocker_not_encrypted",
+                                                                  "endpoint_id": ep, "active_only": True}).json()
+        assert alerts["total"] == 0
+        # A laptop-style pattern doesn't match this name: BitLocker counts again
+        client.put("/api/settings", headers=admin, json={"settings": {"bitlocker_exempt_names": ["LAP*"]}})
+        assert state() == (0.0, False, 1, 1)
+    finally:
+        client.put("/api/settings", headers=admin, json={"settings": {"bitlocker_exempt_names": []}})
+        client.post("/api/agent/checkin", headers=agent["headers"], json=checkin_payload())
+
+
+def test_exempt_patterns_match_like_wildcards():
+    from services.settings_service import is_bitlocker_exempt
+    assert is_bitlocker_exempt("HYDWS112851", ["HYDWS*"])
+    assert not is_bitlocker_exempt("HYDLAP1001", ["HYDWS*"])
+    assert not is_bitlocker_exempt("HYDLP1022", ["*WS*"])
+    assert not is_bitlocker_exempt(None, ["*"])

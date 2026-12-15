@@ -194,6 +194,8 @@ export default function SettingsPage() {
                 { key: "av_scan_max_age_days", label: "Max days since last AV scan" },
                 { key: "max_local_admins", label: "Max local administrators" },
                 { key: "screen_lock_max_seconds", label: "Max screen-lock timeout (seconds)" },
+                { key: "bitlocker_exempt_names", label: "BitLocker not required on", type: "list",
+                  hint: "Computer names, comma-separated; * matches anything. e.g. *WS* for desktops. Everything else (laptops) must be encrypted." },
                 { key: "compliance_history_interval_minutes", label: "History sample interval (minutes)" },
               ]} />
               <ComplianceWeights canWrite={canWrite} />

@@ -155,8 +155,12 @@ def calculate_category_scores(db: Session, endpoint: Endpoint) -> Dict[str, Opti
         "security_patch": score_security_patch(db, endpoint.id),
         "usb": score_usb(db, endpoint.id),
     }
+    exempt = settings_service.is_bitlocker_exempt(endpoint.computer_name, settings_service.bitlocker_exempt_patterns(db))
     # Policy results can only lower a telemetry score: a failing enforced policy is a failing category
     for category in list(scores.keys()):
+        if category == "bitlocker" and exempt:
+            scores[category] = None  # not required on this machine: left out of the weighted score
+            continue
         policy_score = _policy_category_score(db, endpoint.id, category) if category != "usb" else None
         if policy_score is not None:
             scores[category] = policy_score if scores[category] is None else min(scores[category], policy_score)
@@ -228,7 +232,11 @@ def dashboard_summary(db: Session) -> Dict:
     av_total = db.query(AntivirusStatus).count()
     av_bad = db.query(AntivirusStatus).filter((AntivirusStatus.is_compliant == False)).count()
     fw_bad = db.query(FirewallStatus).filter(FirewallStatus.is_compliant == False).count()
-    bl_bad = db.query(DeviceSecurity).filter(DeviceSecurity.bitlocker_status.in_(["decrypted", "suspended"])).count()
+    bl_bad = (db.query(DeviceSecurity).join(Endpoint, Endpoint.id == DeviceSecurity.endpoint_id)
+              .filter(DeviceSecurity.bitlocker_status.in_(["decrypted", "suspended"]),
+                      ~settings_service.bitlocker_exempt_clause(Endpoint.computer_name,
+                                                                settings_service.bitlocker_exempt_patterns(db)))
+              .count())
     threats = to_float(db.query(func.coalesce(func.sum(AntivirusStatus.threats_detected), 0)).scalar())
     missing_critical = (db.query(func.count(func.distinct(EndpointPatch.endpoint_id)))
                         .join(PatchInventory, PatchInventory.id == EndpointPatch.patch_id)

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 interface Overview {
   total_reporting: number; encrypted: number; encrypting: number; not_encrypted: number; suspended: number;
   tpm_ready: number; secure_boot: number; laps_configured: number; excessive_admins: number; screen_lock_compliant: number;
+  bitlocker_exempt: number; bitlocker_not_required: number;
 }
 
 export default function SecurityPage() {
@@ -39,6 +40,7 @@ export default function SecurityPage() {
     { name: "Encrypting", value: o?.encrypting ?? 0, color: "#3b82f6" },
     { name: "Suspended", value: o?.suspended ?? 0, color: "#f59e0b" },
     { name: "Not encrypted", value: o?.not_encrypted ?? 0, color: "#ef4444" },
+    { name: "Not required", value: o?.bitlocker_not_required ?? 0, color: "#94a3b8" },
   ].filter((p) => p.value > 0);
 
   return (
@@ -46,7 +48,8 @@ export default function SecurityPage() {
       <PageHeader title="Device Security" description="BitLocker, TPM, Secure Boot, local administrators, LAPS and screen lock." />
       <StatGrid>
         <StatCard label="Encrypted" value={o?.encrypted ?? 0} sub={pct(o?.encrypted)} accent="green" loading={isLoading} />
-        <StatCard label="Not encrypted" value={(o?.not_encrypted ?? 0) + (o?.suspended ?? 0)} accent={(o?.not_encrypted ?? 0) + (o?.suspended ?? 0) ? "red" : "default"} loading={isLoading} />
+        <StatCard label="Not encrypted" value={(o?.not_encrypted ?? 0) + (o?.suspended ?? 0)} accent={(o?.not_encrypted ?? 0) + (o?.suspended ?? 0) ? "red" : "default"}
+          sub={o?.bitlocker_not_required ? `+${o.bitlocker_not_required} where not required` : undefined} loading={isLoading} />
         <StatCard label="TPM ready" value={o?.tpm_ready ?? 0} sub={pct(o?.tpm_ready)} loading={isLoading} />
         <StatCard label="Secure Boot" value={o?.secure_boot ?? 0} sub={pct(o?.secure_boot)} loading={isLoading} />
         <StatCard label="LAPS configured" value={o?.laps_configured ?? 0} sub={pct(o?.laps_configured)} loading={isLoading} />
@@ -70,7 +73,7 @@ export default function SecurityPage() {
             <FilterSelect value={bitlocker} onChange={setBitlocker} placeholder="Any BitLocker state"
               options={[{ value: "encrypted", label: "Encrypted" }, { value: "encrypting", label: "Encrypting" }, { value: "decrypted,unknown", label: "Not encrypted" }, { value: "suspended", label: "Suspended" }]} />
             <FilterSelect value={issue} onChange={setIssue} placeholder="Any issue"
-              options={[{ value: "no_tpm", label: "No TPM" }, { value: "no_secure_boot", label: "Secure Boot off" }, { value: "no_laps", label: "No LAPS" }, { value: "screen_lock", label: "Screen lock non-compliant" }]} />
+              options={[{ value: "bitlocker_exempt", label: "BitLocker not required" }, { value: "no_tpm", label: "No TPM" }, { value: "no_secure_boot", label: "Secure Boot off" }, { value: "no_laps", label: "No LAPS" }, { value: "screen_lock", label: "Screen lock non-compliant" }]} />
           </FilterBar>
           {canWrite && (
             <BulkActionBar count={selected.size} onClear={() => setSelected(new Set())}>
@@ -87,7 +90,7 @@ export default function SecurityPage() {
             selectKey={(r) => r.endpoint_id}
             columns={[
               { key: "computer_name", header: "Endpoint", render: (s) => <Link to={`/endpoints/${s.endpoint_id}?tab=security`} className="font-medium text-primary hover:underline">{s.computer_name}</Link> },
-              { key: "bitlocker_status", header: "BitLocker", render: (s) => <span className="flex items-center gap-1"><StatusBadge value={s.bitlocker_status} />{s.bitlocker_status === "encrypting" && <span className="text-xs">{s.bitlocker_percentage}%</span>}</span> },
+              { key: "bitlocker_status", header: "BitLocker", render: (s) => <span className="flex items-center gap-1"><StatusBadge value={s.bitlocker_status} />{s.bitlocker_status === "encrypting" && <span className="text-xs">{s.bitlocker_percentage}%</span>}{s.bitlocker_exempt && <span className="text-xs text-muted-foreground" title="Matches a BitLocker exemption in Settings > Compliance">not required</span>}</span> },
               { key: "tpm", header: "TPM", render: (s) => <BoolBadge value={s.tpm_present && s.tpm_enabled} /> },
               { key: "secure_boot_enabled", header: "Secure Boot", render: (s) => <BoolBadge value={s.secure_boot_enabled} /> },
               { key: "laps_configured", header: "LAPS", render: (s) => <BoolBadge value={s.laps_configured} /> },

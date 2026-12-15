@@ -132,7 +132,9 @@ def evaluate_endpoint(db: Session, endpoint: Endpoint) -> None:
 
     sec = endpoint.device_security
     if sec is not None:
-        _toggle(db, sec.bitlocker_status in ("decrypted", "suspended"), "bitlocker_not_encrypted", "high",
+        bitlocker_needed = not settings_service.is_bitlocker_exempt(endpoint.computer_name,
+                                                                    settings_service.bitlocker_exempt_patterns(db))
+        _toggle(db, bitlocker_needed and sec.bitlocker_status in ("decrypted", "suspended"), "bitlocker_not_encrypted", "high",
                 f"BitLocker {sec.bitlocker_status} on {name}", "System drive is not protected by BitLocker.", endpoint)
         max_admins = settings_service.get_int(db, "max_local_admins")
         admins = sec.local_admin_accounts or []

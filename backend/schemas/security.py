@@ -20,6 +20,7 @@ class DeviceSecurityOut(ORMModel):
     laps_configured: Optional[bool] = None
     laps_password_expiry: Optional[datetime] = None
     screen_lock_timeout: int
+    bitlocker_exempt: bool = False
     is_compliant: bool
     checked_at: Optional[datetime] = None
 
@@ -35,3 +36,5 @@ class SecurityOverview(BaseModel):
     laps_configured: int
     excessive_admins: int
     screen_lock_compliant: int
+    bitlocker_exempt: int = 0
+    bitlocker_not_required: int = 0  # exempt machines that aren't encrypted (left out of not_encrypted)
